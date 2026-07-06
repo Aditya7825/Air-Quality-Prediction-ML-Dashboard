@@ -120,12 +120,14 @@ def load_all_data():
     files = [
         folder / "cleaned_Location_data_2021.xlsx",
         folder / "cleaned_Location_data_2022.xlsx",
-        folder / "cleaned_Location_data_2023.xlsx"
+        folder / "cleaned_Location_data_2023.xlsx",
     ]
-
     all_data = []
     for file in files:
         try:
+            if not file.exists():
+                st.warning(f"⚠️ File not found: {file.name}")
+                continue
             df = pd.read_excel(file, skiprows=1)
             df.columns = [
                 "State / Union Territory",
@@ -138,13 +140,22 @@ def load_all_data():
             df.replace(['NM', '-', ' '], np.nan, inplace=True)
             df.dropna(inplace=True)
             df.iloc[:, 2:] = df.iloc[:, 2:].astype(float)
-            all_data.append(df)
+            if not df.empty:
+                all_data.append(df)
+            else:
+                st.warning(f"⚠️ {file.name} became empty after filtering out missing rows.")
         except Exception as e:
             st.warning(f"⚠️ Could not load {file.name}: {e}")
 
+    if not all_data:
+        return pd.DataFrame(columns=[
+            "State / Union Territory", "City / town", 
+            "SO2 Annual Average", "NO2 Annual Average", 
+            "PM10 Annual Average", "PM2.5 Annual Average"
+        ])
+
     merged = pd.concat(all_data, ignore_index=True)
     return merged
-
 data = load_all_data()
 
 # ==============================
@@ -158,7 +169,11 @@ if page == "PM2.5 Prediction":
     y = data["PM2.5 Annual Average"]
 
     if model:
+     if X is not None and len(X) > 0:
         y_pred = model.predict(X)
+    else:
+        st.info("💡 Unable to display predictions because there are no valid data rows to evaluate.")
+        y_pred = []
         r2 = r2_score(y, y_pred)
        # st.info(f"📊 **Model R² Score:** {r2:.3f} — indicates {(r2*100):.1f}% accuracy on the dataset.")
 
@@ -273,6 +288,6 @@ elif page == "Anomaly Detection":
 # Footer
 # ==============================
 st.markdown(
-    "<hr><p style='text-align: center; font-size: 13px; color: #808080;'>© 2025 | Developed by <b>HRUSHIKESH BHOIR</b></p>",
+    "<hr><p style='text-align: center; font-size: 13px; color: #808080;'>© 2025 | Developed by <b>ADITYA KHANKAR</b></p>",
     unsafe_allow_html=True
 )
